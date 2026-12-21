@@ -3,3 +3,5 @@ yapi-mcp
 *.test
 *.out
 tmp/
+yapi-mcp.config.json
+.env

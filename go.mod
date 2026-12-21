@@ -2,7 +2,10 @@ module github.com/lushijian/yapi-mcp
 
 go 1.26.4
 
-require github.com/mark3labs/mcp-go v0.55.0
+require (
+	github.com/joho/godotenv v1.5.1
+	github.com/mark3labs/mcp-go v0.55.0
+)
 
 require (
 	github.com/google/jsonschema-go v0.4.2 // indirect

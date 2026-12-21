@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -100,6 +101,7 @@ type yapiApiResponse[T any] struct {
 }
 
 type YapiClient struct {
+	authMu  sync.Mutex
 	config  YapiConfig
 	client  *http.Client
 	cookies []*http.Cookie
@@ -139,11 +141,14 @@ func (c *YapiClient) login() error {
 
 	respBody, _ := io.ReadAll(resp.Body)
 
-	// save set-cookie headers
-	c.cookies = resp.Cookies()
+	cookies := resp.Cookies()
 
 	var apiResp yapiApiResponse[yapiLoginResponse]
 	if err := json.Unmarshal(respBody, &apiResp); err == nil && apiResp.Errcode == 0 {
+		if len(cookies) == 0 {
+			return fmt.Errorf("YAPI login failed: no cookies received")
+		}
+		c.cookies = cookies
 		c.uid = apiResp.Data.UID
 		return nil
 	}
@@ -152,8 +157,9 @@ func (c *YapiClient) login() error {
 	}
 
 	// check if we got yapi cookies
-	for _, cookie := range c.cookies {
+	for _, cookie := range cookies {
 		if strings.HasPrefix(cookie.Name, "_yapi_") {
+			c.cookies = cookies
 			return nil
 		}
 	}
@@ -161,6 +167,9 @@ func (c *YapiClient) login() error {
 }
 
 func (c *YapiClient) ensureAuth() error {
+	// 同一账号首次并发调用只登录一次，失败时不复用响应中的 Cookie。
+	c.authMu.Lock()
+	defer c.authMu.Unlock()
 	if len(c.cookies) > 0 {
 		return nil
 	}
@@ -336,6 +345,10 @@ func (c *YapiClient) GetInterface(id int) (*YapiInterfaceDetail, error) {
 }
 
 func (c *YapiClient) CreateInterface(params map[string]any) (*YapiInterfaceDetail, error) {
+	// 首次调用也要使用登录返回的用户 ID。
+	if err := c.ensureAuth(); err != nil {
+		return nil, err
+	}
 	params["uid"] = c.uid
 	body, err := c.request("/api/interface/add", "POST", params)
 	if err != nil {

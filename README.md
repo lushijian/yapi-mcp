@@ -27,7 +27,70 @@ yapi-mcp
 
 ## 配置
 
-支持环境变量和配置文件 `yapi-mcp.config.json`：
+### 单实例多账号
+
+在项目根目录复制 [`.env.example`](.env.example) 为 `.env`，填入实际地址和登录信息。`.env` 已加入 Git 忽略列表，只提交使用占位符的示例。
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```dotenv
+# 账号别名用逗号分隔，字段前缀使用大写别名
+YAPI_ACCOUNT_NAMES=maizuo,sdyxmall
+
+# LDAP 登录
+YAPI_MAIZUO_BASE_URL=https://ldap.example.org
+YAPI_MAIZUO_EMAIL=user-a
+YAPI_MAIZUO_PASSWORD='<password-a>'
+YAPI_MAIZUO_LOGIN_PATH=/api/user/login_by_ldap
+
+# 标准登录
+YAPI_SDYXMALL_BASE_URL=https://yapi.example.org
+YAPI_SDYXMALL_EMAIL=user-b@example.org
+YAPI_SDYXMALL_PASSWORD='<password-b>'
+```
+
+`YAPI_ACCOUNT_NAMES` 用逗号分隔账号别名。新增账号时，在列表中追加别名并填写对应的 `BASE_URL`、`EMAIL` 和 `PASSWORD`。密码建议用单引号包裹，避免 `$` 被当成变量。标准登录默认使用 `/api/user/login`。
+
+把 `.env` 放在可执行文件旁边，Codex 只需配置启动命令。程序同目录下没有 `.env` 时，才读取工作目录下的 `.env`，方便在项目根目录运行 `go run .`。修改 `.env` 后重启 MCP 服务即可。
+
+```toml
+[mcp_servers.yapi]
+command = 'E:\goProject\tool\yapi-mcp\yapi-mcp.exe'
+```
+
+### 兼容原多账号配置
+
+如果已设置 `YAPI_ENV_FILE`，程序只读取指定文件。否则，进程中的 `YAPI_ACCOUNT_NAMES` 或 `YAPI_ACCOUNTS` 优先于默认查找的 `.env`，最后兼容原 JSON 和单账号配置。
+
+也可以将以下配置保存到工作目录的 `yapi-mcp.config.json` 或用户目录的 `.yapi-mcp/config.json`，工作目录优先。示例使用两个站点，同一站点的多个账号也可以使用不同别名。请妥善保管含密码的配置文件。
+
+```json
+{
+  "accounts": {
+    "maizuo": {
+      "baseUrl": "https://ldap.example.org",
+      "email": "user-a",
+      "password": "<password-a>",
+      "loginPath": "/api/user/login_by_ldap"
+    },
+    "sdyxmall": {
+      "baseUrl": "https://yapi.example.org",
+      "email": "user-b@example.org",
+      "password": "<password-b>"
+    }
+  }
+}
+```
+
+也可在 MCP 客户端中设置环境变量 `YAPI_ACCOUNTS`，值为上面 `accounts` 内部对象的 JSON 字符串，不含外层 `accounts`。该变量优先于配置文件。多账号模式忽略下方单账号环境变量。
+
+调用 `yapi-list-accounts` 可查看账号别名。配置多个账号时，所有业务工具均需传入 `account`，例如调用 `yapi-get-project` 时传入 `{"account":"maizuo","projectId":123}`。账号缺失或无效时直接报错。每个账号独立登录并复用自己的 Cookie。仅配置一个账号时可省略 `account`。
+
+### 兼容原单账号配置
+
+原单账号使用别名 `default`，环境变量优先于配置文件中的同名字段。
 
 | 环境变量 | 说明 | 必填 |
 |---------|------|------|
@@ -57,7 +120,7 @@ yapi-mcp
 }
 ```
 
-## MCP 客户端配置
+## 单账号 MCP 客户端配置
 
 ```json
 {
@@ -98,6 +161,7 @@ yapi-mcp
 
 | 工具名称 | 功能描述 | 必需参数 |
 |---------|---------|---------|
+| `yapi-list-accounts` | 列出账号别名 | - |
 | `yapi-get-version` | 获取版本信息 | - |
 | `yapi-get-project` | 获取项目信息 | `projectId` |
 | `yapi-get-project-list` | 获取项目列表，不传分组ID时返回当前用户可见的全部项目 | `groupId`（可选） |
