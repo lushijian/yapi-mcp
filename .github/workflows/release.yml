@@ -31,13 +31,17 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$flags" -o dist/yapi-mcp.exe .
           GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "$flags" -o dist/yapi-mcp-macos-arm64 .
           GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "$flags" -o dist/yapi-mcp-macos-amd64 .
-          # 只复制示例，避免上传本地账号配置。
-          cp .env.example dist/env.example
+          # 只打包指定文件，避免把本地 .env 或其他平台的程序带入压缩包。
+          chmod +x dist/yapi-mcp-macos-*
+          zip -j dist/yapi-mcp-windows-amd64.zip dist/yapi-mcp.exe .env.example README.md
+          for arch in arm64 amd64; do
+            zip -j "dist/yapi-mcp-macos-$arch.zip" "dist/yapi-mcp-macos-$arch" .env.example README.md
+          done
           cd dist
-          sha256sum yapi-mcp.exe yapi-mcp-macos-arm64 yapi-mcp-macos-amd64 env.example > SHA256SUMS
+          sha256sum *.zip > SHA256SUMS
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
-            dist/yapi-mcp.exe dist/yapi-mcp-macos-arm64 dist/yapi-mcp-macos-amd64 dist/env.example dist/SHA256SUMS
+            dist/*.zip dist/SHA256SUMS

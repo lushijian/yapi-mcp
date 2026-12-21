@@ -138,6 +138,45 @@ YAPI_WORK_PASSWORD='test $value #=123'
 	}
 }
 
+func TestSingleAccountDotEnv(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("YAPI_ENV_FILE", ".env")
+	t.Setenv("YAPI_PASSWORD", "legacy")
+	data := `YAPI_BASE_URL=https://example.org/
+YAPI_EMAIL=user
+YAPI_LOGIN_PATH=/api/user/login_by_ldap
+`
+	if err := os.WriteFile(".env", []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// 缺少密码时不能借用进程里的旧凭据。
+	if _, err := loadAccounts(); err == nil {
+		t.Fatal("missing password accepted")
+	}
+	data += "YAPI_PASSWORD='test # $value'\n"
+	if err := os.WriteFile(".env", []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, explicit := range []bool{true, false} {
+		if !explicit {
+			for _, key := range []string{"YAPI_ENV_FILE", "YAPI_ACCOUNT_NAMES", "YAPI_ACCOUNTS"} {
+				t.Setenv(key, "")
+				if err := os.Unsetenv(key); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		accounts, err := loadAccounts()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := YapiConfig{BaseURL: "https://example.org", Email: "user", Password: "test # $value", LoginPath: "/api/user/login_by_ldap"}
+		if len(accounts) != 1 || accounts["default"] != want {
+			t.Fatal("single account not loaded from file")
+		}
+	}
+}
+
 func TestLoadAccountFields(t *testing.T) {
 	t.Setenv("YAPI_ACCOUNT_NAMES", "maizuo, sdyxmall")
 	t.Setenv("YAPI_ACCOUNTS", "{}")

@@ -51,14 +51,32 @@ func accountFields() (string, func(string) string, error) {
 		// 解析错误可能包含整行密码，不直接输出原始错误。
 		return "", nil, fmt.Errorf("无法读取 %s，请检查路径、权限和 dotenv 格式", path)
 	}
-	names, ok := fields["YAPI_ACCOUNT_NAMES"]
-	if !explicit && !ok {
-		return "", nil, nil
+	names, named := fields["YAPI_ACCOUNT_NAMES"]
+	if named && strings.TrimSpace(names) == "" {
+		return "", nil, fmt.Errorf("%s 中的 YAPI_ACCOUNT_NAMES 不能为空", path)
 	}
-	if names == "" {
-		return "", nil, fmt.Errorf("%s 中缺少 YAPI_ACCOUNT_NAMES", path)
+	if !named {
+		// 工作目录可能有其他项目的 .env，只识别包含 YAPI 登录字段的文件。
+		_, hasURL := fields["YAPI_BASE_URL"]
+		_, hasEmail := fields["YAPI_EMAIL"]
+		_, hasPassword := fields["YAPI_PASSWORD"]
+		if !hasURL && !hasEmail && !hasPassword {
+			if explicit {
+				return "", nil, fmt.Errorf("%s 中缺少 YAPI_BASE_URL 或 YAPI_ACCOUNT_NAMES", path)
+			}
+			return "", nil, nil
+		}
 	}
 	return names, func(key string) string { return fields[key] }, nil
+}
+
+func readAccount(getField func(string) string, prefix string) YapiConfig {
+	return YapiConfig{
+		BaseURL:   getField(prefix + "BASE_URL"),
+		Email:     getField(prefix + "EMAIL"),
+		Password:  getField(prefix + "PASSWORD"),
+		LoginPath: getField(prefix + "LOGIN_PATH"),
+	}
 }
 
 func loadAccounts() (map[string]YapiConfig, error) {
@@ -67,7 +85,9 @@ func loadAccounts() (map[string]YapiConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	if getField != nil {
+	if getField != nil && names == "" {
+		cfg.Accounts = map[string]YapiConfig{"default": readAccount(getField, "YAPI_")}
+	} else if getField != nil {
 		cfg.Accounts = make(map[string]YapiConfig)
 		// 环境变量前缀统一大写，避免不同别名意外共用凭据。
 		seen := make(map[string]bool)
@@ -78,12 +98,7 @@ func loadAccounts() (map[string]YapiConfig, error) {
 				return nil, fmt.Errorf("YAPI_ACCOUNT_NAMES 中的账号别名不能为空或重复（忽略大小写）")
 			}
 			seen[prefix] = true
-			cfg.Accounts[name] = YapiConfig{
-				BaseURL:   getField(prefix + "BASE_URL"),
-				Email:     getField(prefix + "EMAIL"),
-				Password:  getField(prefix + "PASSWORD"),
-				LoginPath: getField(prefix + "LOGIN_PATH"),
-			}
+			cfg.Accounts[name] = readAccount(getField, prefix)
 		}
 	} else if raw, ok := os.LookupEnv("YAPI_ACCOUNTS"); ok {
 		if json.Unmarshal([]byte(raw), &cfg.Accounts) != nil || cfg.Accounts == nil {

@@ -15,7 +15,7 @@ import (
 )
 
 // 本地构建使用默认版本，发布时由 Git 标签覆盖。
-var version = "1.3.0"
+var version = "1.0.0"
 
 // ---- tool helpers ----
 
