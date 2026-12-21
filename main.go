@@ -14,7 +14,8 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-const version = "1.3.0"
+// 本地构建使用默认版本，发布时由 Git 标签覆盖。
+var version = "1.3.0"
 
 // ---- tool helpers ----
 

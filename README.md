@@ -12,13 +12,27 @@ YAPI 接口管理平台的 MCP (Model Context Protocol) 服务器，Go 实现。
 
 ## 快速开始
 
-### 方式一：go run（类似 npx，无需安装）
+### 直接下载
+
+从 [Releases](https://github.com/lushijian/yapi-mcp/releases/latest) 下载适合电脑的版本，无需安装 Go。
+
+| 系统 | 最新版 |
+| --- | --- |
+| Windows x64 | [yapi-mcp.exe](https://github.com/lushijian/yapi-mcp/releases/latest/download/yapi-mcp.exe) |
+| macOS Apple 芯片（M 系列） | [yapi-mcp-macos-arm64](https://github.com/lushijian/yapi-mcp/releases/latest/download/yapi-mcp-macos-arm64) |
+| macOS Intel | [yapi-mcp-macos-amd64](https://github.com/lushijian/yapi-mcp/releases/latest/download/yapi-mcp-macos-amd64) |
+
+将 [env.example](https://github.com/lushijian/yapi-mcp/releases/latest/download/env.example) 保存到程序所在目录，改名为 `.env` 并填写账号信息。升级时保留已有的 `.env`。可使用 [SHA256SUMS](https://github.com/lushijian/yapi-mcp/releases/latest/download/SHA256SUMS) 核对下载文件。
+
+macOS 版本未经 Apple 签名公证。下载后在文件所在目录运行 `chmod +x yapi-mcp-macos-arm64`，Intel 机型请替换为对应文件名。将 MCP 客户端的 `command` 设为程序的绝对路径。
+
+### go run
 
 ```bash
 go run github.com/lushijian/yapi-mcp@latest
 ```
 
-### 方式二：go install
+### go install
 
 ```bash
 go install github.com/lushijian/yapi-mcp@latest
@@ -173,6 +187,10 @@ command = 'E:\goProject\tool\yapi-mcp\yapi-mcp.exe'
 | `yapi-create-interface` | 新增接口 | `title`, `path`, `method`, `catid`, `project_id` |
 | `yapi-update-interface` | 修改接口 | `id` |
 | `yapi-create-category` | 新增分类 | `name`, `project_id` |
+
+## 发布新版本
+
+在需要发布的提交上创建并推送版本标签，例如 `git tag v1.3.1` 和 `git push origin v1.3.1`。GitHub Actions 收到 `v主版本.次版本.修订号` 标签后运行测试，成功后编译三个版本并上传到 GitHub Releases。普通分支推送不会发布。
 
 ## License
 
